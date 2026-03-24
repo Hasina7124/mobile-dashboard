@@ -1,6 +1,9 @@
 // Sélection de l'élément conteneur
 const cardsContainer = document.getElementById("cards");
 
+// Local storage
+const STORAGE_KEY = "cachedData";
+
 // Fonction pour créer le HTML d'une carte
 const createCard = ({ title, content }) => {
   return `
@@ -11,44 +14,83 @@ const createCard = ({ title, content }) => {
   `;
 };
 
+// Afficher les données
+const renderData = (data) => {
+  if (!Array.isArray(data) || data.length === 0) {
+    cardsContainer.innerHTML =
+      '<p style="text-align:center; padding:40px;">Aucune donnée disponible</p>';
+    return;
+  }
+  cardsContainer.innerHTML = data.map(createCard).join("");
+};
+
+// Sauvegarder dans localStorage
+const saveToCache = (data) => {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch (e) {
+    console.warn("Impossible de sauvegarder le cache", e);
+  }
+};
+
+// Charger depuis localStorage
+const loadFromCache = () => {
+  try {
+    const cached = localStorage.getItem(STORAGE_KEY);
+    return cached ? JSON.parse(cached) : null;
+  } catch (e) {
+    console.warn("Erreur lecture cache", e);
+    return null;
+  }
+};
+
 // Fonction principale de chargement des données
 const fetchData = async () => {
-  try {
-    // On affiche un état de chargement
+  const cachedData = loadFromCache();
+
+  // Afficher immédiatement les données du cache si elles existent
+  if (cachedData) {
+    renderData(cachedData);
+  } else {
     cardsContainer.innerHTML =
       '<div class="loading">Chargement des données...</div>';
+  }
 
-    const response = await fetch("http://localhost:3000/api/data");
-
+  try {
+    const response = await fetch("http://localhost:3000/api/data", {
+      cache: "no-store", // ← force le navigateur à aller sur le réseau à chaque fois
+    });
     if (!response.ok) {
       throw new Error(`Erreur HTTP ${response.status}`);
     }
 
-    const data = await response.json();
+    const freshData = await response.json();
 
-    // Vérification simple que c'est un tableau
-    if (!Array.isArray(data)) {
-      throw new Error("Les données reçues ne sont pas un tableau");
-    }
-
-    // Injection des cartes
-    if (data.length === 0) {
-      cardsContainer.innerHTML =
-        '<p style="text-align:center; padding:40px;">Aucune donnée disponible</p>';
-    } else {
-      cardsContainer.innerHTML = data.map((item) => createCard(item)).join("");
+    if (Array.isArray(freshData)) {
+      renderData(freshData); // Mise à jour de l'interface
+      saveToCache(freshData); // Sauvegarde dans localStorage
     }
   } catch (error) {
-    console.error("Erreur lors du chargement :", error);
-    cardsContainer.innerHTML = `
-      <div style="color: #d93025; text-align:center; padding:40px;">
-        <strong>Erreur de chargement</strong><br>
-        ${error.message}<br>
-        <small>Vérifiez que le serveur backend est lancé sur http://localhost:3000</small>
-      </div>
-    `;
+    // On ne fait RIEN ici → on garde les données du cache déjà affichées
+    console.warn(
+      "Serveur inaccessible → utilisation des données en cache",
+      error.message,
+    );
   }
 };
 
 // Lancement automatique au chargement de la page
 fetchData();
+
+// Synchronisation automatique quand la connexion revient
+window.addEventListener("online", () => {
+  console.log("🌐 Connexion rétablie → synchronisation...");
+  fetchData();
+});
+
+// Synchronisation périodique (toutes les 3 secondes)
+setInterval(() => {
+  if (navigator.onLine) {
+    fetchData();
+  }
+}, 3000);
