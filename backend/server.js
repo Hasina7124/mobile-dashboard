@@ -6,17 +6,17 @@ const app = express();
 
 app.use(express.json());
 
-// Configuration CORS améliorée
+// Configuration CORS
 app.use(
   cors({
-    origin: "http://localhost:5173", // ton frontend Vite
+    origin: "http://localhost:5173",
     methods: ["GET", "POST", "PUT", "DELETE"],
-    allowedHeaders: ["Content-Type", "Authorization", "Cache-Control"], // ← AJOUT ICI
-    exposedHeaders: ["Content-Type"], // optionnel mais propre
+    allowedHeaders: ["Content-Type", "Authorization", "Cache-Control"],
+    exposedHeaders: ["Content-Type"],
   }),
 );
 
-// Le reste de ton code reste identique...
+// API REST GET
 app.get("/api/data", (req, res) => {
   const mockData = [
     { title: "Ventes du jour.", content: "124 580 Ar • +18% vs hier" },
